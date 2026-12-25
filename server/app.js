@@ -1,98 +1,154 @@
 import express from 'express'
 import helmet from 'helmet'
-import {rateLimit} from 'express-rate-limit'
-import {z} from 'zod'
-import {createHash,randomUUID} from 'node:crypto'
-import {language,reply} from './messages.js'
-import {propose,valid} from './intent.js'
-import {sandbox} from './tms.js'
+import { rateLimit } from 'express-rate-limit'
+import { z } from 'zod'
+import { createHash, randomUUID } from 'node:crypto'
+import { sandbox } from './tms.js'
+import { storage } from './store.js'
+import { desk } from './desk.js'
+import { handle, initial, record, stop, reasons } from './flow.js'
+import { reply } from './messages.js'
 
-const start=z.strictObject({
-  awb:z.string().regex(/^[\w-]{1,80}$/),
-  tms_api_key:z.string().regex(/^[!-~]{1,512}$/)
+const start = z.strictObject({
+  awb: z.string().regex(/^[\w-]{1,80}$/),
+  tms_api_key: z.string().regex(/^[!-~]{1,512}$/),
 })
-const turn=z.strictObject({text:z.string().trim().min(1).max(600)})
-const yes=/^(yes|confirm|yes please|haan|han|हाँ|हां|जी हाँ|ஆம்|சரி)[.!।]*$/
-const stop=/\b(stop|unsubscribe)\b|बंद करो|நிறுத்து/
-
-export function createApp({db,enabled=false,connect=sandbox,now=Date.now}) {
-  const app=express()
-  app.use(helmet())
-  app.get('/health',(_,res)=>res.json({ok:true}))
-  if (!enabled) return app
-
-  db.exec('CREATE TABLE IF NOT EXISTS cases (ref TEXT PRIMARY KEY, snapshot TEXT NOT NULL)')
-  const load=db.prepare('SELECT snapshot FROM cases WHERE ref=?')
-  const save=db.prepare('INSERT OR REPLACE INTO cases VALUES (?,?)')
-  const sessions=new Map()
-  const busy=new Set()
-  const root='/api/eval/conversations'
-  app.use(root,rateLimit({limit:90,windowMs:60000}),express.json({limit:'4kb'}))
-  app.post(root,async(req,res)=>{
-    const {awb,tms_api_key:key}=start.parse(req.body)
-    const api=connect(key,awb)
-    const event=await api.open()
-    if (!event) return res.sendStatus(404)
-    if (!['CUSTOMER_NOT_REACHABLE','FUTURE_DELIVERY_REQUESTED'].includes(event.reason_code)) return res.sendStatus(422)
-    const ref=createHash('sha256').update(JSON.stringify([key,awb])).digest('hex')
-    const record=load.get(ref)
-    const item=record?JSON.parse(record.snapshot):{state:'asking',lang:event.customer?.preferred_language}
-    if (!record) save.run(ref,JSON.stringify(item))
-    const id=randomUUID()
-    sessions.set(id,{ref,api,seen:item.proposal})
-    setTimeout(()=>sessions.delete(id),1800000).unref()
-    res.json({conversation_id:id,...reply(item)})
+const turn = z.strictObject({ text: z.string().trim().min(1).max(600) })
+export function createApp({
+  db,
+  enabled = false,
+  connect = sandbox,
+  now = Date.now,
+  secret,
+  ai,
+  consoleEnabled = false,
+}) {
+  const app = express()
+  app.use(
+    helmet({
+      strictTransportSecurity: false,
+      contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } },
+    }),
+  )
+  app.use((req, res, next) => {
+    if (
+      !['localhost', '127.0.0.1'].includes(req.hostname) ||
+      (req.headers.origin &&
+        req.headers.origin !== 'http://' + req.headers.host)
+    )
+      return res.sendStatus(403)
+    res.set('Cache-Control', 'no-store')
+    next()
   })
-  app.post(root+'/:id/messages',async(req,res)=>{
-    const session=sessions.get(req.params.id)
-    if (!session) return res.sendStatus(404)
-    const {ref,api}=session
-    const text=turn.parse(req.body).text.toLowerCase()
-    const item=JSON.parse(load.get(ref).snapshot)
-    const persist=()=>save.run(ref,JSON.stringify(item))
-    if (stop.test(text)) {
-      item.state='stopped'
-      persist()
-      return res.json(reply(item))
+  app.get('/health', (_, res) => res.json({ ok: true }))
+  app.use(
+    '/api',
+    rateLimit({ limit: 180, windowMs: 60000 }),
+    express.json({ limit: '5kb' }),
+  )
+  const store = storage(db, secret)
+  const notices = new Map()
+  const saveRecord = (ref, item) => {
+    store.put(ref, item)
+    if (ref.startsWith('desk-'))
+      notices.set(ref, {
+        state: item.state,
+        action: item.action,
+        started: item.started,
+        finished: item.finished,
+      })
+  }
+  const { get } = store
+  const put = saveRecord
+  const busy = new Set()
+  function open(ref, event) {
+    let item = get(ref)
+    if (!item) {
+      item = initial(event, now())
+      record(item, 'agent', reply(item).messages[0].text, now())
+      put(ref, item)
     }
-    if (busy.has(ref)) return res.sendStatus(409)
-    if (['done','stopped'].includes(item.state)) return res.json(reply(item))
-    item.lang=language(text,item.lang)
-    if (item.state==='confirm' && yes.test(text) && session.seen!==item.proposal) {
-      session.seen=item.proposal
-      return res.json(reply(item))
-    }
-    const confirming=item.state==='confirm' && yes.test(text) && valid(item.plan.date,now())
-    if (!confirming && item.state!=='pending') {
-      item.proposal=randomUUID()
-      session.seen=item.proposal
-      item.plan=propose(text,now())
-      item.state=item.plan?'confirm':'asking'
-      persist()
-      return res.json(reply(item))
-    }
-    busy.add(ref)
+    return item
+  }
+  async function message(session, raw) {
+    const { ref } = session
+    const item = get(ref)
+    const interrupt = stop.test(raw.toLowerCase())
+    if (busy.has(ref) && !interrupt)
+      throw Object.assign(Error(), { status: 409 })
+    if (!interrupt) busy.add(ref)
+    const current = () => get(ref)
+    const save = () => put(ref, item)
     try {
-      if (confirming) {
-        item.state='pending'
-        item.operation=randomUUID()
-        persist()
-        // A timeout can mean the write committed. Only a fresh read can settle it.
-        await api.book(item.plan,item.operation).catch(()=>{})
-      }
-      const verified=await api.verified(item.plan).catch(()=>false)
-      if (JSON.parse(load.get(ref).snapshot).state==='stopped') return res.json({messages:[]})
-      if (verified) item.state='done'
-      persist()
-      res.json(reply(item))
+      const output = await handle({
+        item,
+        session,
+        raw,
+        now: now(),
+        ai,
+        save,
+        current,
+      })
+      if (!interrupt && current().state === 'stopped') return { messages: [] }
+      for (const m of output.messages) record(item, 'agent', m.text, now())
+      save()
+      return output
     } finally {
-      busy.delete(ref)
+      if (!interrupt) busy.delete(ref)
     }
-  })
-  app.use((err,req,res,next)=>{
-    const invalid=err instanceof z.ZodError || err.status===400
-    res.status(invalid?400:err.status===413?413:502).json({error:invalid?'Invalid request':'Request unavailable'})
+  }
+  if (consoleEnabled) {
+    desk(app, {
+      store: { ...store, put },
+      notices,
+      open,
+      message,
+      busy,
+      now,
+      ai,
+      db,
+    })
+    app.use(express.static('dist', { dotfiles: 'deny' }))
+  }
+  if (enabled) {
+    const root = '/api/eval/conversations'
+    const sessions = new Map()
+    app.post(root, async (req, res) => {
+      const { awb, tms_api_key: key } = start.parse(req.body)
+      const api = connect(key, awb)
+      const event = await api.open()
+      if (!event || event.awb !== awb) return res.sendStatus(404)
+      if (!Object.hasOwn(reasons, event.reason_code)) return res.sendStatus(422)
+      const ref = createHash('sha256')
+        .update(JSON.stringify([key, awb]))
+        .digest('hex')
+      const item = open(ref, event)
+      const id = randomUUID()
+      sessions.set(id, { ref, api, seen: item.proposal })
+      setTimeout(() => sessions.delete(id), 1800000).unref()
+      res.json({ conversation_id: id, ...reply(item) })
+    })
+    app.post(root + '/:id/messages', async (req, res) => {
+      const session = sessions.get(req.params.id)
+      if (!session) return res.sendStatus(404)
+      res.json(await message(session, turn.parse(req.body).text))
+    })
+  }
+  app.use((err, req, res, next) => {
+    const status =
+      err instanceof z.ZodError
+        ? 400
+        : [400, 413, 409].includes(err.status)
+          ? err.status
+          : 502
+    res.status(status).json({
+      error:
+        status === 400
+          ? 'Invalid request'
+          : status === 409
+            ? 'Case busy or changed. Refresh and retry.'
+            : 'Request unavailable',
+    })
   })
   return app
 }
-
