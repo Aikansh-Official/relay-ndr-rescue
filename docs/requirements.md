@@ -1,10 +1,13 @@
-# Acceptance checklist
+# Status for local review
 
-- [x] M1 Compare discovery note with pack and kickoff.
-- [ ] M2 Verify all feed pages, 30/min/key, 429 delays, transient failures and deduplication.
-- [ ] M3 Exercise four languages, each reason, changed mind, invalid dates, one reminder and escalation.
-- [ ] M4 Prove one timeline action after confirmation and lost response. Repeat for serviceable address, prepaid and RTO.
-- [ ] M5 Compare filtered queue and metrics to stored cases. Verify takeover stops automation on desktop and mobile.
-- [ ] M6 Verify STOP at TMS, no later messages, no PII in logs or prompts, no unauthorized promises.
-- [ ] Engineering — fresh tenant, both evaluator routes, restart, isolation, incognito deployment and documentation.
-- [ ] Optional — evaluate 300 held-out transcripts, report unit costs, brand policies and voice feasibility.
+| Area | Evidence | Remaining |
+|---|---|---|
+| M1 Discovery | Client and pack findings recorded | Validate assumptions with operator |
+| M2 TMS | Adapter, polling, per-key limits, retry tests | Live tenant and response schemas |
+| M3 Agent | Four language replay, reminders, structured proposals | Live Gemini, broader phrasing and mixed intents |
+| M4 Actions | Replay ledger, masked queue, history and verification tests | Independent sandbox timeline for each action |
+| M5 Desk | Local sign-in, filters, takeover and analytics | Real delivery outcomes and user feedback |
+| M6 Safety | STOP, allowlisted model input, encrypted state | External opt-out verification and release review |
+| Prevention | One-use check, reissue and ready-only CSV | Upstream orders, messaging and controlled outcome study |
+| Engineering | Local build, tests and documentation | Public deployment deferred by owner |
+| Extras | Full local replay and script replies | Actual costs, brand settings, optional voice |

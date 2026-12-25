@@ -1,3 +1,5 @@
 # AI assistance
 
-Codex inspected the participant brief, sandbox documentation and synthetic pack, drafted discovery and architecture, wrote the local classifier, routes, adapter and tests, and ran local checks. Aikansh's review and independent rerun are pending. No paid inference, external customer messaging or submission.
+Codex reviewed the brief and pilot records, drafted product and engineering decisions, implemented the local pilot, ran tests and refined parsing after inspecting evaluation examples. Aikansh owns review, independent testing, explanation and submission. No submission or deployment occurred.
+
+The app uses local character-trigram classification and rules, with optional structured Gemini suggestions for unresolved messages. Model input is restricted to selected vocabulary. Addresses, credentials, contact details and shipment IDs remain outside provider calls. Provider calls were simulated for testing because the local key file was empty.
