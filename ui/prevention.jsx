@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { api, Brand, Stats, names, stamp } from './main.jsx'
+import { api, Brand, Stats, names, stamp } from './shared.jsx'
 import { Copy, Plus, ArrowUpRight } from 'lucide-react'
 export function Checks({ checks, reload, update }) {
   const [review, reviewing] = useState(null)
@@ -48,7 +48,10 @@ export function Checks({ checks, reload, update }) {
             old link and requires fresh customer confirmation.
           </p>
         )}
-        <p>Use a synthetic reference. Links work only on this device.</p>
+        <p>
+          Use a synthetic reference. Share each link only with its intended
+          recipient.
+        </p>
         <form key={review?.id || 0} onSubmit={create}>
           <label>
             Order reference

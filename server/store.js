@@ -28,7 +28,7 @@ export function storage(db, key = randomBytes(32)) {
     const cipher = createCipheriv('aes-256-gcm', key, iv)
     cipher.setAAD(Buffer.from(id))
     const output = Buffer.concat([
-      cipher.update(JSON.stringify(item)),
+      cipher.update(Buffer.from(JSON.stringify(item))),
       cipher.final(),
     ])
     save.run(id, Buffer.concat([iv, cipher.getAuthTag(), output]))
@@ -40,4 +40,16 @@ export function storage(db, key = randomBytes(32)) {
       .map((row) => row.id)
   }
   return { get, put, ids }
+}
+
+export function transaction(db, run) {
+  if (db.transactionSync) return db.transactionSync(run)
+  db.exec('BEGIN')
+  try {
+    run()
+    db.exec('COMMIT')
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
 }

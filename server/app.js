@@ -23,14 +23,26 @@ export function createApp({
   ai,
   consoleEnabled = false,
   publicOrigin,
+  worker,
 }) {
   const origin = publicOrigin ? new URL(publicOrigin) : null
-  if (origin && (origin.protocol !== 'https:' || origin.username || origin.password || origin.pathname !== '/' || origin.search || origin.hash))
+  if (
+    origin &&
+    (origin.protocol !== 'https:' ||
+      origin.username ||
+      origin.password ||
+      origin.pathname !== '/' ||
+      origin.search ||
+      origin.hash)
+  )
     throw Error('PUBLIC_ORIGIN must be an HTTPS origin without a path')
   const app = express()
+  if (worker) app.set('trust proxy', 1)
   app.use(
     helmet({
-      strictTransportSecurity: origin ? { maxAge: 15552000, includeSubDomains: false } : false,
+      strictTransportSecurity: origin
+        ? { maxAge: 15552000, includeSubDomains: false }
+        : false,
       contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } },
     }),
   )
@@ -39,7 +51,10 @@ export function createApp({
       ? req.headers.host?.toLowerCase() === origin.host.toLowerCase()
       : ['localhost', '127.0.0.1'].includes(req.hostname)
     const expectedOrigin = origin?.origin ?? 'http://' + req.headers.host
-    if (!hostAllowed || (req.headers.origin && req.headers.origin !== expectedOrigin))
+    if (
+      !hostAllowed ||
+      (req.headers.origin && req.headers.origin !== expectedOrigin)
+    )
       return res.sendStatus(403)
     res.set('Cache-Control', 'no-store')
     next()
@@ -111,13 +126,14 @@ export function createApp({
       now,
       ai,
       db,
+      worker,
       secureCookies: Boolean(origin),
     })
-    app.use(express.static('dist', { dotfiles: 'deny' }))
+    if (!worker) app.use(express.static('dist', { dotfiles: 'deny' }))
   }
   if (enabled) {
     const root = '/api/eval/conversations'
-    const sessions = new Map()
+    const sessions = worker?.sessions ?? new Map()
     app.post(root, async (req, res) => {
       const { awb, tms_api_key: key } = start.parse(req.body)
       const api = connect(key, awb)
@@ -129,14 +145,17 @@ export function createApp({
         .digest('hex')
       const item = open(ref, event)
       const id = randomUUID()
-      sessions.set(id, { ref, api, seen: item.proposal })
-      setTimeout(() => sessions.delete(id), 1800000).unref()
+      sessions.set(id, { ref, awb, key, seen: item.proposal })
+      if (!worker) setTimeout(() => sessions.delete(id), 1800000).unref()
       res.json({ conversation_id: id, ...reply(item) })
     })
     app.post(root + '/:id/messages', async (req, res) => {
       const session = sessions.get(req.params.id)
       if (!session) return res.sendStatus(404)
-      res.json(await message(session, turn.parse(req.body).text))
+      const context = { ...session, api: connect(session.key, session.awb) }
+      const response = await message(context, turn.parse(req.body).text)
+      sessions.set(req.params.id, { ...session, seen: context.seen })
+      res.json(response)
     })
   }
   app.use((err, req, res, next) => {

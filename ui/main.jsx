@@ -1,4 +1,4 @@
-import React, { useState as state, useEffect as effect } from 'react'
+import React, { useState, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/manrope'
 import {
@@ -25,13 +25,6 @@ import {
   MessagesSquare,
 } from 'lucide-react'
 import './style.css'
-const names = {
-  CUSTOMER_NOT_REACHABLE: 'Unreachable',
-  ADDRESS_ISSUE: 'Address issue',
-  FUTURE_DELIVERY_REQUESTED: 'Later delivery',
-  CUSTOMER_REFUSED: 'Refused',
-  COD_NOT_READY: 'Cash unavailable',
-}
 const colors = ['#16765d', '#eda74b', '#7495bd', '#d77868', '#9b87bb']
 const statuses = {
   new: 'Uncontacted',
@@ -45,41 +38,8 @@ const statuses = {
 }
 const pages = ['Overview', 'NDR queue', 'Pre-dispatch', 'Analytics']
 const icons = [LayoutDashboard, ListFilter, ShieldCheck, ChartNoAxesCombined]
-const num = (n) => n.toLocaleString('en-IN')
-const stamp = (t) =>
-  new Date(t).toLocaleString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Asia/Kolkata',
-  })
-async function api(path = '', body) {
-  const res = await fetch('/api/' + path, {
-    method: body ? 'POST' : 'GET',
-    headers: { 'Content-Type': 'application/json' },
-    body: body ? JSON.stringify(body) : undefined,
-  })
-  if (res.status === 401) throw Error('Sign in with your desk password.')
-  if (!res.ok)
-    throw Error(
-      (await res.json().catch(() => null))?.error ||
-        'Unavailable or expired. Refresh and try again.',
-    )
-  return res.json()
-}
-function Brand() {
-  return (
-    <strong className="brand">
-      <span>
-        <Layers3 size={23} />
-      </span>
-      Relay
-    </strong>
-  )
-}
 function Login({ reload, error }) {
-  const [msg, set] = state('')
+  const [msg, set] = useState('')
   return (
     <div className="entry">
       <form
@@ -95,7 +55,7 @@ function Login({ reload, error }) {
       >
         <Brand />
         <h1>Delivery operations</h1>
-        <p>Dellivery · Local pilot</p>
+        <p>Dellivery · Delivery pilot</p>
         <label>
           Desk password
           <input
@@ -147,31 +107,10 @@ function Breakdown({ rows, choose }) {
     </section>
   )
 }
-function Stats({ rows }) {
-  const counts = [
-    ['Failed deliveries', rows.length, PackageOpen],
-    ['Second attempts', rows.filter((x) => x.attempt === 2).length, Truck],
-    ['Contacted', rows.filter((x) => x.started).length, MessagesSquare],
-    ['Resolved', rows.filter((x) => x.state === 'done').length, ShieldCheck],
-  ]
-  return (
-    <section className="stats">
-      {counts.map(([name, n, Icon]) => (
-        <div key={name}>
-          <span>
-            <Icon />
-            {name}
-          </span>
-          <strong>{num(n)}</strong>
-        </div>
-      ))}
-    </section>
-  )
-}
 function Queue({ rows, reason, setReason, open, short, more }) {
-  const [q, query] = state(''),
-    [status, filter] = state(''),
-    [limit, setLimit] = state(25)
+  const [q, query] = useState(''),
+    [status, filter] = useState(''),
+    [limit, setLimit] = useState(25)
   const filtered = rows.filter(
     (x) =>
       (!reason || x.reason === reason) &&
@@ -273,13 +212,13 @@ function Queue({ rows, reason, setReason, open, short, more }) {
   )
 }
 function Case({ row, back, reload, mode }) {
-  const [item, set] = state(null),
-    [err, error] = state(''),
-    [working, busy] = state(false),
-    [text, edit] = state(''),
-    [role, switchTo] = state('customer')
+  const [item, set] = useState(null),
+    [err, error] = useState(''),
+    [working, busy] = useState(false),
+    [text, edit] = useState(''),
+    [role, switchTo] = useState('customer')
   const path = 'desk/' + row.id
-  effect(() => {
+  useEffect(() => {
     let active = true
     const refresh = () =>
       api(path)
@@ -427,12 +366,12 @@ function Case({ row, back, reload, mode }) {
   )
 }
 function App() {
-  const [data, set] = state(null),
-    [page, go] = state(0),
-    [selected, pick] = state(null),
-    [reason, filter] = state(''),
-    [error, fail] = state(''),
-    [menu, toggle] = state(false)
+  const [data, set] = useState(null),
+    [page, go] = useState(0),
+    [selected, pick] = useState(null),
+    [reason, filter] = useState(''),
+    [error, fail] = useState(''),
+    [menu, toggle] = useState(false)
   function reload() {
     api('desk')
       .then((d) => {
@@ -444,7 +383,7 @@ function App() {
         fail(e.message)
       })
   }
-  effect(() => {
+  useEffect(() => {
     reload()
     const t = setInterval(reload, 30000)
     return () => clearInterval(t)
@@ -552,7 +491,7 @@ function App() {
                     {
                       [
                         mode === 'Pilot replay'
-                          ? 'Pilot pack v1.1 · Synthetic reports · Local actions only'
+                          ? 'Pilot pack v1.1 · Synthetic reports · Simulated actions'
                           : data.sync,
                         'Open a shipment to view the conversation and activity.',
                         'Check availability, address and payment before loading a parcel.',
@@ -608,7 +547,7 @@ function App() {
   )
 }
 import { Checks, Customer, Analytics } from './prevention.jsx'
-export { api, Brand, Stats, Breakdown, names, stamp }
+import { api, Brand, names, Stats, num, stamp } from './shared.jsx'
 createRoot(document.getElementById('root')).render(
   location.hash.startsWith('#check/') ? (
     <Customer id={location.hash.slice(7)} />

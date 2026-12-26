@@ -41,6 +41,7 @@ test('dispatch requires affirmative answers, rejects replay and expires on time'
   }
   const c = await (await call('desk/checks', order)).json()
   assert.equal((await call('desk/checks', order)).status, 409)
+  assert.equal((await call('desk/checks')).status, 200)
   const ready = { available: true, address: true, payment: true }
   const manifest = async () => (await call('desk/manifest.csv')).text()
   assert.doesNotMatch(await manifest(), /TEST-12/)

@@ -2,12 +2,13 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { createHash } from 'node:crypto'
 const base = 'https://d2fx6o52qv8n2b.cloudfront.net/v1/'
 const budgets = new Map()
-setInterval(() => {
+function clearExpiredBudgets() {
   for (const [id, b] of budgets)
     if (b.until <= Date.now() && b.times.at(-1) < Date.now() - 60000)
       budgets.delete(id)
-}, 60000).unref()
+}
 export function sandbox(key, awb) {
+  clearExpiredBudgets()
   const hash = createHash('sha256').update(key).digest('hex')
   async function request(path, body, id) {
     const headers = { Authorization: 'Bearer ' + key }

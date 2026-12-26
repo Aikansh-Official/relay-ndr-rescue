@@ -28,11 +28,13 @@ const shape = z.strictObject({
   day: z.int().min(-1).max(3),
   slot: z.enum(['morning', 'afternoon', 'evening', 'unknown']),
 })
-export function provider(db) {
-  const key = (
-    process.env.GEMINI_API_KEY ||
-    (existsSync('key.txt') ? readFileSync('key.txt', 'utf8') : '')
-  ).trim()
+export function provider(db, configuredKey) {
+  const key =
+    configuredKey ??
+    (
+      process.env.GEMINI_API_KEY ||
+      (existsSync('key.txt') ? readFileSync('key.txt', 'utf8') : '')
+    ).trim()
   if (!key) return null
   db.exec(
     'CREATE TABLE IF NOT EXISTS usage(day TEXT PRIMARY KEY,n INTEGER,tokens INTEGER)',
