@@ -26,7 +26,7 @@ function expired(check, now) {
 const localFile = '.private/pack/ndr_events.jsonl'
 export function desk(
   app,
-  { store, notices, open, message, busy, now, ai, db },
+  { store, notices, open, message, busy, now, ai, db, secureCookies = false },
 ) {
   const { get, put, ids } = store
   const events = new Map()
@@ -106,6 +106,7 @@ export function desk(
         .cookie('desk', token, {
           sameSite: 'strict',
           httpOnly: true,
+          secure: secureCookies,
           maxAge: 8 * 3600000,
         })
         .json({ ok: true })
@@ -118,7 +119,7 @@ export function desk(
       return res.sendStatus(415)
     if (req.path === '/logout' && req.method === 'POST') {
       tokens.delete(token)
-      return res.clearCookie('desk').json({ ok: true })
+      return res.clearCookie('desk', { sameSite: 'strict', httpOnly: true, secure: secureCookies }).json({ ok: true })
     }
     next()
   })

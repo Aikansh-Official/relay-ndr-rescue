@@ -17,6 +17,7 @@ const app = createApp({
   ai,
   enabled: process.env.ENABLE_EVAL_HOOKS === 'true',
   consoleEnabled: true,
+  publicOrigin: process.env.PUBLIC_ORIGIN,
 })
 app.listen(3000, '127.0.0.1', () =>
   console.log('Pilot listening on http://127.0.0.1:3000'),

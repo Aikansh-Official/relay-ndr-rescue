@@ -25,3 +25,7 @@ npm test runs deterministic tests. npm run evaluate needs the pack. npm run brow
 [Architecture](ARCHITECTURE.md) · [Flows](docs/FLOWS.md) · [Discovery](docs/discovery.md) · [Status](docs/requirements.md) · [Test evidence](docs/test-results.md) · [Security](docs/threat-model.md) · [AI assistance](docs/ai-usage.md)
 
 No real delivery feed before the first attempt, customer messaging gateway, verified live TMS writes, billing data, brand policy management or voice calls. The pre-dispatch workflow requires manual order entry and distribution of local links. Model configuration alone does not prove provider availability.
+
+### Approved HTTPS deployment configuration
+
+The server remains bound to loopback. For a public deployment, configure a TLS-terminating reverse proxy to preserve the external Host header, set PUBLIC_ORIGIN to the exact HTTPS origin, and enable ENABLE_EVAL_HOOKS for grading. The app then requires the configured Host/Origin and issues Secure, HttpOnly, SameSite=Strict desk cookies. Never expose the plaintext origin directly. Verify proxy per-client rate limiting and the live incognito grader workflow before submission. No deployment has been performed by this change.

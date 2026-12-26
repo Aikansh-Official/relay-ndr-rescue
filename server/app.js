@@ -22,20 +22,24 @@ export function createApp({
   secret,
   ai,
   consoleEnabled = false,
+  publicOrigin,
 }) {
+  const origin = publicOrigin ? new URL(publicOrigin) : null
+  if (origin && (origin.protocol !== 'https:' || origin.username || origin.password || origin.pathname !== '/' || origin.search || origin.hash))
+    throw Error('PUBLIC_ORIGIN must be an HTTPS origin without a path')
   const app = express()
   app.use(
     helmet({
-      strictTransportSecurity: false,
+      strictTransportSecurity: origin ? { maxAge: 15552000, includeSubDomains: false } : false,
       contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } },
     }),
   )
   app.use((req, res, next) => {
-    if (
-      !['localhost', '127.0.0.1'].includes(req.hostname) ||
-      (req.headers.origin &&
-        req.headers.origin !== 'http://' + req.headers.host)
-    )
+    const hostAllowed = origin
+      ? req.headers.host?.toLowerCase() === origin.host.toLowerCase()
+      : ['localhost', '127.0.0.1'].includes(req.hostname)
+    const expectedOrigin = origin?.origin ?? 'http://' + req.headers.host
+    if (!hostAllowed || (req.headers.origin && req.headers.origin !== expectedOrigin))
       return res.sendStatus(403)
     res.set('Cache-Control', 'no-store')
     next()
@@ -107,6 +111,7 @@ export function createApp({
       now,
       ai,
       db,
+      secureCookies: Boolean(origin),
     })
     app.use(express.static('dist', { dotfiles: 'deny' }))
   }

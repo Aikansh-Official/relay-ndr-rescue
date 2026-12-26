@@ -28,3 +28,10 @@ npm run evaluate used the 300 v1.1 conversations, a fixed Monday clock, local cl
 All eight misses used PINs absent from the event pack. Only the sandbox can establish actual serviceability. The report does not measure wording quality, real interventions or avoided failures.
 
 The TMS documentation loaded but tenant creation repeatedly returned HTTP 500 INTERNAL. Verify schema, compare baseline and follow-up timeline, and test lost response with an authorized fresh sandbox tenant once available. key.txt was empty during testing. Provider tests used a stub. No live spend or cost-per-rescue estimate.
+
+
+## Independent review — 26 December 2026 IST
+- Re-ran the local build, 14 baseline automated tests, and browser regression. All passed. The local replay independently reproduced 292/300 (97.3%) after code changes; eight address cases failed with the dataset-only PIN proxy. This is not live AI or TMS evidence.
+- Added opt-in HTTPS public-origin handling, secure desk cookies, strict cross-origin rejection, configuration validation and two regression tests. All 16 automated tests passed, and the post-change browser regression passed on desktop/tablet/mobile with login, takeover, preflight hold and reload. No public deployment was attempted.
+- npm audit --omit=dev reported zero known vulnerabilities at review time, not a guarantee of security.
+- The official TMS tenant endpoint returned HTTP 500 again on a single independent check; no live write could be proved. Local key.txt was still empty. A real LLM call, live HTTPS proxy and grader contract against a fresh tenant remain to verify; do not replace them with fake outcomes.
