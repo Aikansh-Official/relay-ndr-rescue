@@ -1,3 +1,4 @@
+import { trialVoice } from '../server/voice.js'
 import { DurableObject } from 'cloudflare:workers'
 import { handleAsNodeRequest } from 'cloudflare:node'
 import { createServer } from 'node:http'
@@ -13,6 +14,7 @@ export class Relay extends DurableObject {
     const secret = Buffer.from(env.STORAGE_KEY, 'hex')
     this.runtime = {
       ...pilot,
+      voice: trialVoice(env),
       password: env.DESK_PASSWORD,
       tokens: sessionStore(db, secret, 'deskSession', 8 * 3600000),
       sessions: sessionStore(db, secret, 'evalSession', 1800000),
@@ -41,7 +43,7 @@ export class Relay extends DurableObject {
   async scheduledTick() {
     if (!this.server) createApp(this.config)
     this.runtime.tokens.clean()
-    this.runtime.tick?.()
+    await this.runtime.tick?.()
   }
 }
 function desk(env) {

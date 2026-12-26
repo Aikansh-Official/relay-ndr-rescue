@@ -1,3 +1,4 @@
+import { trialVoice, arm, cancel, eligible, runVoice } from './voice.js'
 import { readFileSync, existsSync } from 'node:fs'
 import { randomUUID, randomBytes, createHash } from 'node:crypto'
 import { z } from 'zod'
@@ -78,9 +79,12 @@ export function desk(
     setInterval(poll, 6000).unref()
   }
   const prefix = 'desk-' + hash(key || mode).slice(0, 12) + '-'
-  function checkTimers() {
+  const voice = worker ? worker.voice : trialVoice(process.env)
+  async function checkTimers() {
     for (const id of ids(prefix)) {
+      if (voice) await runVoice({ voice, store, ref: id, busy, now })
       const item = get(id)
+      if (item.voice === 'scheduled' && voice) continue
       if (!busy.has(id) && tick(item, now())) put(id, item)
     }
   }
@@ -167,6 +171,7 @@ export function desk(
     }
     const checks = allChecks()
     res.json({
+      voiceEnabled: !!voice && !get('voice-receipt'),
       mode,
       sync,
       rows,
@@ -189,7 +194,15 @@ export function desk(
     if (busy.has(ref)) return res.sendStatus(409)
     const { op, text, seen } = z
       .strictObject({
-        op: z.enum(['start', 'claim', 'resume', 'operator', 'customer']),
+        op: z.enum([
+          'voice',
+          'cancelVoice',
+          'start',
+          'claim',
+          'resume',
+          'operator',
+          'customer',
+        ]),
         text: z.string().trim().min(1).max(600).optional(),
         seen: z.uuid().nullable().optional(),
       })
@@ -217,6 +230,22 @@ export function desk(
       item = open(ref, event)
     }
     if (!item) return res.sendStatus(409)
+    if (op === 'voice' || op === 'cancelVoice') {
+      if (op === 'voice') {
+        if (!voice || get('voice-receipt') || item.voice || !eligible(item))
+          return res.sendStatus(409)
+        arm(item, now())
+      } else cancel(item, now())
+      put(ref, item)
+      return res.json(item)
+    }
+    if (
+      item.voice === 'scheduled' &&
+      (op === 'claim' || (op === 'customer' && text))
+    ) {
+      cancel(item, now())
+      put(ref, item)
+    }
     if (op === 'customer' && text) await message({ ref, api, seen }, text)
     else if (op !== 'start') {
       if (['stopped', 'done', 'pending', 'closed'].includes(item.state))

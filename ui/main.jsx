@@ -211,7 +211,7 @@ function Queue({ rows, reason, setReason, open, short, more }) {
     </section>
   )
 }
-function Case({ row, back, reload, mode }) {
+function Case({ row, back, reload, mode, voiceEnabled }) {
   const [item, set] = useState(null),
     [err, error] = useState(''),
     [working, busy] = useState(false),
@@ -351,6 +351,38 @@ function Case({ row, back, reload, mode }) {
                   {human ? 'Resume automation' : 'Take over'}
                 </button>
               )}
+              {item.voice && <p>Trial call · {item.voice}</p>}
+              {item.voice === 'scheduled' ? (
+                <button disabled={working} onClick={() => run('cancelVoice')}>
+                  Cancel trial call
+                </button>
+              ) : (
+                item.state === 'asking' &&
+                item.due &&
+                !item.reminded &&
+                !item.voice &&
+                (voiceEnabled ? (
+                  <p>
+                    <button
+                      disabled={working}
+                      onClick={() => {
+                        if (
+                          confirm(
+                            'Schedule one real Twilio trial call to the configured test phone if this chat stays unanswered?',
+                          )
+                        )
+                          run('voice')
+                      }}
+                    >
+                      Schedule trial call
+                    </button>
+                  </p>
+                ) : (
+                  <p>
+                    Trial calling unavailable · one chat reminder will be sent.
+                  </p>
+                ))
+              )}
               <h3>Activity</h3>
               {item.history.map((x, i) => (
                 <p key={i}>
@@ -470,6 +502,7 @@ function App() {
             <Case
               row={selected}
               mode={mode}
+              voiceEnabled={data.voiceEnabled}
               reload={reload}
               back={() => nav(1, reason)}
             />
