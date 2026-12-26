@@ -27,3 +27,6 @@ flowchart LR
 - server/tms.js shares a rolling 30-request budget per key, blocks long Retry-After windows and uses the original operation ID across bounded transport retries. A pending operation checks the timeline on later turns. Unknown schemas stay unverified. No separate restart worker retries writes.
 - server/store.js encrypts each records(id,data) value with AES-256-GCM and authenticates its ID. Records include desk and evaluator snapshots, recent turns, pending proposals, action IDs, checks, reissue links and replay entries. Provider usage(day,n,tokens) stores aggregate counts. Examiner keys remain in memory for 30 minutes. Restart requires a fresh session.
 - test contains isolated API and policy cases. scripts/evaluate.js scores the pack after processing each conversation. scripts/browser.js drives Chrome against a temporary database.
+
+## Hosted runtime
+See [Cloudflare deployment](docs/hosting.md) for SQLite Durable Object storage, timer scheduling, secret bindings and operator-authorized trial calls. The loopback and memory-only session details above describe local Node mode. Dispatch routes live in server/checks.js, phone integration in server/voice.js, shared React elements in ui/shared.jsx.

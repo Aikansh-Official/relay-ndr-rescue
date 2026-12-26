@@ -35,3 +35,6 @@ The TMS documentation loaded but tenant creation repeatedly returned HTTP 500 IN
 - Added opt-in HTTPS public-origin handling, secure desk cookies, strict cross-origin rejection, configuration validation and two regression tests. All 16 automated tests passed, and the post-change browser regression passed on desktop/tablet/mobile with login, takeover, preflight hold and reload. No public deployment was attempted.
 - npm audit --omit=dev reported zero known vulnerabilities at review time, not a guarantee of security.
 - The official TMS tenant endpoint returned HTTP 500 again on a single independent check; no live write could be proved. Local key.txt was still empty. A real LLM call, live HTTPS proxy and grader contract against a fresh tenant remain to verify; do not replace them with fake outcomes.
+
+## Worker release
+19 tests passed. Local Worker login, Hindi and Tamil address prompts and invalid PIN checks passed. Hosted HTTP checks covered login, the 2,000-row desk, rejection of invalid evaluator input, logout and session invalidation. A hosted Chrome check timed out at logout on its first run and passed on rerun. Trial voice tests use a simulated provider. Live calling and sandbox writes remain unverified.

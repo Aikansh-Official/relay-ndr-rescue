@@ -9,5 +9,6 @@
 | M5 Desk | Local sign-in, filters, takeover and analytics | Real delivery outcomes and user feedback |
 | M6 Safety | STOP, allowlisted model input, encrypted state | External opt-out verification and release review |
 | Prevention | One-use check, reissue and ready-only CSV | Upstream orders, messaging and controlled outcome study |
-| Engineering | Local build, tests and documentation | Public deployment deferred by owner |
-| Extras | Full local replay and script replies | Actual costs, brand settings, optional voice |
+| Engineering | Local build, tests and documentation | Hosted on Cloudflare, pending reviewer access check |
+| Extras | Full local replay and script replies | Actual costs, brand settings, live trial call |
+
