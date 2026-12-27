@@ -628,3 +628,30 @@ fieldset label {
 .dispatch:hover {
   filter: brightness(0.97);
 }
+.operator-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 24px 0 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.operator-divider::before,
+.operator-divider::after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: var(--border);
+}
+.entry .operator-login {
+  color: var(--green);
+  background: white;
+  border: 1px solid var(--green);
+}
+.entry .operator-login:hover {
+  background: #edf5ed;
+  filter: none;
+}
+.entry [role='alert']:empty {
+  margin: 0;
+}

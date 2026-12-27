@@ -44,7 +44,7 @@ try {
   await p.getByText('Pre-dispatch', { exact: true }).click()
   await p.locator('[name=order]').fill('TEST-123')
   await p.getByText('Create check').click()
-  const a = p.getByText('Customer view')
+  const a = p.getByRole('link', { name: 'Customer view' })
   await a.waitFor()
   const customer = await b.newPage({ viewport: { width: 390, height: 844 } })
   const link = await a.getAttribute('href')

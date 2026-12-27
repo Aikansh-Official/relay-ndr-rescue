@@ -40,22 +40,41 @@ const pages = ['Overview', 'NDR queue', 'Pre-dispatch', 'Analytics']
 const icons = [LayoutDashboard, ListFilter, ShieldCheck, ChartNoAxesCombined]
 function Login({ reload, error }) {
   const [msg, set] = useState('')
+  const [busy, pending] = useState('')
+  async function login(password, action) {
+    pending(action)
+    set('')
+    try {
+      await api('login', { password })
+      await reload()
+    } catch (err) {
+      set(err.message)
+    } finally {
+      pending('')
+    }
+  }
   return (
     <div className="entry">
       <form
         onSubmit={async (e) => {
           e.preventDefault()
-          try {
-            await api('login', { password: e.target.password.value })
-            reload()
-          } catch (e) {
-            set(e.message)
-          }
+          if (!busy) login(e.currentTarget.password.value, 'desk')
         }}
       >
         <Brand />
         <h1>Delivery operations</h1>
-        <p>Dellivery · Delivery pilot</p>
+        <p>
+          Explore 2,000 synthetic deliveries in your own session. No calls or
+          live bookings.
+        </p>
+        <button
+          type="button"
+          disabled={!!busy}
+          onClick={() => login('relay-demo', 'demo')}
+        >
+          {busy === 'demo' ? 'Opening demo…' : 'Try Demo'} <ArrowRight />
+        </button>
+        <div className="operator-divider">Operator sign-in</div>
         <label>
           Desk password
           <input
@@ -65,8 +84,8 @@ function Login({ reload, error }) {
             autoComplete="current-password"
           />
         </label>
-        <button>
-          Open workspace <ArrowRight />
+        <button className="operator-login" disabled={!!busy}>
+          {busy === 'desk' ? 'Signing in…' : 'Open workspace'} <ArrowRight />
         </button>
         <p role="alert">{msg || error}</p>
       </form>
@@ -405,7 +424,7 @@ function App() {
     [error, fail] = useState(''),
     [menu, toggle] = useState(false)
   function reload() {
-    api('desk')
+    return api('desk')
       .then((d) => {
         set(d)
         fail('')
@@ -495,13 +514,13 @@ function App() {
           <b>Operations</b>
           <ChevronRight />
           {pages[page]}
-          <em>{mode}</em>
+          <em>{data.demo ? 'Demo replay' : mode}</em>
         </header>
         <article onClick={() => toggle(false)}>
           {selected ? (
             <Case
               row={selected}
-              mode={mode}
+              mode={data.demo ? 'Demo replay' : mode}
               voiceEnabled={data.voiceEnabled}
               reload={reload}
               back={() => nav(1, reason)}

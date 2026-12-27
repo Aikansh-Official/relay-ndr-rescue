@@ -33,3 +33,16 @@ flowchart TD
 ```
 
 STOP has priority even during human takeover. An already authorized write in flight cannot be recalled.
+
+## Reviewer access
+
+```mermaid
+flowchart LR
+  Login[Try Demo or public password] --> Session[Fresh eight-hour session]
+  Session --> Replay[Isolated replay desk]
+  Replay --> Link[Customer check link]
+  Link --> Replay
+  Replay --> End[Sign out or expiry]
+  End --> Cleanup[Remove links and records]
+  Operator[Private password] --> Desk[Operator desk]
+```

@@ -46,3 +46,6 @@ The TMS documentation loaded but tenant creation repeatedly returned HTTP 500 IN
 
 ## Worker release
 19 tests passed. Local Worker login, Hindi and Tamil address prompts and invalid PIN checks passed. Hosted HTTP checks covered login, the 2,000-row desk, rejection of invalid evaluator input, logout and session invalidation. A hosted Chrome check timed out at logout on its first run and passed on rerun. Trial voice tests use a simulated provider. Live calling and sandbox writes remain unverified.
+
+## Public examiner demo
+All 22 automated tests passed. Two consecutive hosted Chrome runs exercised Try Demo, manual demo password entry, separate browser sessions, case takeover and resume, customer answers, CSV inclusion and exclusion, analytics navigation, sign-out and link invalidation. The operator Chrome test passed separately. The local isolation test also checked session expiry, operator separation and rejection of voice requests. These checks used synthetic data and placed no calls.

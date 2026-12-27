@@ -65,3 +65,9 @@ The observed reattempt schema requires matching shipment status, next date and s
 The active object name is `relay-trial`. Changing it selects separate storage, including a separate call reservation. Keep it stable. The Worker checks the request origin and serves a fixed voice script without reading shipment data. A scheduled alarm rechecks eligibility, reserves the one trial attempt before dialing and polls the provider for status. Ringing never marks a shipment resolved.
 
 See [Cloudflare deployment](docs/hosting.md) for SQLite Durable Object storage, timer scheduling, secret bindings and operator-authorized trial calls. The loopback and memory-only session details above describe local Node mode. Dispatch routes live in server/checks.js, phone integration in server/voice.js, shared React elements in ui/shared.jsx.
+
+## Public demo boundary
+
+Both Try Demo and manual entry of the reserved public password `relay-demo` create a fresh session in server/demo.js. The server hashes a random HTTP-only cookie to select the workspace. SQLite stores the digest and deadline in demos, and maps each customer link to its workspace in demo_links. Encrypted record IDs include the workspace prefix. A customer link authorizes one check only.
+
+Each workspace runs the same desk handlers with its own conversation state, notices and replay ledger. It receives no Twilio, Gemini or TMS credentials. Timers advance on desk refresh. The Worker cleans expired sessions on its scheduled tick. Sign-out removes the session, links and records. The separate examiner API still requires its own sandbox credential.

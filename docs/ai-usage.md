@@ -9,3 +9,5 @@ Independent Red review added opt-in HTTPS origin configuration and a focused reg
 Codex adapted the pilot for Workers, separated dispatch checks, added trial voice integration and deployed the site with operator authorization. No competition submission. Voice provider tests used test doubles.
 
 Codex updated Worker transport handling, sandbox receipt checks, trial scheduling and release documentation. With operator approval, it tested one synthetic reattempt and one trial call. The call rang unanswered.
+
+Codex implemented the public replay login, session isolation and browser regression checks. The replay uses the local classifier only.

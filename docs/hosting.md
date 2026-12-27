@@ -1,6 +1,6 @@
 # Cloudflare deployment
 
-[Open Relay](https://relay-ndr-rescue.aikanshkatiyar.workers.dev). The desk uses a private test password. The maintainer can supply it directly to a reviewer. Never put secrets or raw pilot records in Git.
+[Open Relay](https://relay-ndr-rescue.aikanshkatiyar.workers.dev). Reviewers use Try Demo or the public password `relay-demo`. Reserve DESK_PASSWORD for the operator. Never put secrets or raw pilot records in Git.
 
 ## Build and verify
 
