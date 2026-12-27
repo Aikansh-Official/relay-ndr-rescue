@@ -44,7 +44,7 @@ export function desk(
     })
     if (e.address?.pincode) pins.add(String(e.address.pincode))
   }
-  if (worker) {
+  if (worker?.rows) {
     for (const row of worker.rows) events.set(row.id, row)
     for (const pin of worker.pins) pins.add(pin)
   } else if (!key && existsSync(localFile))
@@ -98,36 +98,39 @@ export function desk(
   const root = '/api/desk'
   const tokens = worker?.tokens ?? new Map()
   const password = worker?.password ?? process.env.DESK_PASSWORD
-  app.post(
-    '/api/login',
-    rateLimit({ limit: 12, windowMs: 60000 }),
-    (req, res) => {
-      if (
-        !req.is('application/json') ||
-        !password ||
-        req.body?.password !== password
-      )
-        return res.sendStatus(401)
-      const token = randomBytes(32).toString('hex')
-      tokens.set(token, now() + 8 * 3600000)
-      if (!worker) setTimeout(() => tokens.delete(token), 8 * 3600000).unref()
-      res
-        .cookie('desk', token, {
-          sameSite: 'strict',
-          httpOnly: true,
-          secure: secureCookies,
-          maxAge: 8 * 3600000,
-        })
-        .json({ ok: true })
-    },
-  )
+  if (!worker?.demo)
+    app.post(
+      '/api/login',
+      rateLimit({ limit: 12, windowMs: 60000 }),
+      (req, res) => {
+        if (
+          !req.is('application/json') ||
+          !password ||
+          req.body?.password !== password
+        )
+          return res.sendStatus(401)
+        const token = randomBytes(32).toString('hex')
+        tokens.set(token, now() + 8 * 3600000)
+        if (!worker) setTimeout(() => tokens.delete(token), 8 * 3600000).unref()
+        res
+          .cookie('desk', token, {
+            sameSite: 'strict',
+            httpOnly: true,
+            secure: secureCookies,
+            maxAge: 8 * 3600000,
+          })
+          .json({ ok: true })
+      },
+    )
   app.use(root, (req, res, next) => {
     const token = req.headers.cookie?.match(/(?:^|; )desk=([0-9a-f]{64})/)?.[1]
-    if (!(tokens.get(token) > now())) return res.sendStatus(401)
+    if (!worker?.demo && !(tokens.get(token) > now()))
+      return res.sendStatus(401)
     if (req.method === 'POST' && !req.is('application/json'))
       return res.sendStatus(415)
     if (req.path === '/logout' && req.method === 'POST') {
-      tokens.delete(token)
+      if (worker?.demo) worker.logout()
+      else tokens.delete(token)
       return res
         .clearCookie('desk', {
           sameSite: 'strict',
@@ -138,19 +141,15 @@ export function desk(
     }
     next()
   })
-  app.get(
-    root + '/voice/status',
-    rateLimit({ limit: 6, windowMs: 60000 }),
-    async (req, res) => {
-      if (!voice) return res.json({ available: false })
-      try {
-        const trial = await voice.allowed()
-        res.json({ available: trial, reserved: !!get('voice-receipt') })
-      } catch (error) {
-        res.json({ available: false, providerStatus: error.status || 0 })
-      }
-    },
-  )
+  app.get(root + '/voice/status', async (req, res) => {
+    if (!voice) return res.json({ available: false })
+    try {
+      const trial = await voice.allowed()
+      res.json({ available: trial, reserved: !!get('voice-receipt') })
+    } catch (error) {
+      res.json({ available: false, providerStatus: error.status || 0 })
+    }
+  })
   function allChecks() {
     return ids('check-')
       .map(get)
@@ -159,7 +158,8 @@ export function desk(
       .sort((a, b) => b.created - a.created)
   }
   app.get(root + '/checks', (req, res) => res.json(allChecks()))
-  app.get(root, (req, res) => {
+  app.get(root, async (req, res) => {
+    if (worker?.demo) await checkTimers()
     const rows = []
     const active = new Set(ids(prefix))
     for (const { full, ...row } of events.values()) {
@@ -190,6 +190,7 @@ export function desk(
     const checks = allChecks()
     res.json({
       voiceEnabled: !!voice && !get('voice-receipt'),
+      demo: !!worker?.demo,
       mode,
       sync,
       rows,

@@ -50,6 +50,7 @@ export class Relay extends DurableObject {
   async scheduledTick() {
     if (!this.server) createApp(this.config)
     this.runtime.tokens.clean()
+    this.runtime.cleanDemos?.()
     await this.runtime.tick?.()
   }
 }

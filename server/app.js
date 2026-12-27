@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { createHash, randomUUID } from 'node:crypto'
 import { sandbox } from './tms.js'
 import { storage } from './store.js'
+import { mountDemo } from './demo.js'
 import { desk } from './desk.js'
 import { handle, initial, record, stop, reasons } from './flow.js'
 import { reply } from './messages.js'
@@ -65,65 +66,65 @@ export function createApp({
       return res.sendStatus(405)
     res.type('text/xml').send(reminderXml)
   })
-  app.get('/health', (_, res) => res.json({ ok: true, revision: 'voice-2' }))
+  app.get('/health', (_, res) => res.json({ ok: true, revision: 'demo-1' }))
   app.use(
     '/api',
     rateLimit({ limit: 180, windowMs: 60000 }),
     express.json({ limit: '5kb' }),
   )
   const store = storage(db, secret)
-  const notices = new Map()
-  const saveRecord = (ref, item) => {
-    store.put(ref, item)
-    if (ref.startsWith('desk-'))
-      notices.set(ref, {
-        state: item.state,
-        action: item.action,
-        started: item.started,
-        finished: item.finished,
-      })
-  }
-  const { get } = store
-  const put = saveRecord
-  const busy = new Set()
-  function open(ref, event) {
-    let item = get(ref)
-    if (!item) {
-      item = initial(event, now())
-      record(item, 'agent', reply(item).messages[0].text, now())
-      put(ref, item)
+  function conversations(store, ai) {
+    const notices = new Map()
+    const saveRecord = (ref, item) => {
+      store.put(ref, item)
+      if (ref.startsWith('desk-'))
+        notices.set(ref, {
+          state: item.state,
+          action: item.action,
+          started: item.started,
+          finished: item.finished,
+        })
     }
-    return item
-  }
-  async function message(session, raw) {
-    const { ref } = session
-    const item = get(ref)
-    const interrupt = stop.test(raw.toLowerCase())
-    if (busy.has(ref) && !interrupt)
-      throw Object.assign(Error(), { status: 409 })
-    if (!interrupt) busy.add(ref)
-    const current = () => get(ref)
-    const save = () => put(ref, item)
-    try {
-      const output = await handle({
-        item,
-        session,
-        raw,
-        now: now(),
-        ai,
-        save,
-        current,
-      })
-      if (!interrupt && current().state === 'stopped') return { messages: [] }
-      for (const m of output.messages) record(item, 'agent', m.text, now())
-      save()
-      return output
-    } finally {
-      if (!interrupt) busy.delete(ref)
+    const { get } = store
+    const put = saveRecord
+    const busy = new Set()
+    function open(ref, event) {
+      let item = get(ref)
+      if (!item) {
+        item = initial(event, now())
+        record(item, 'agent', reply(item).messages[0].text, now())
+        put(ref, item)
+      }
+      return item
     }
-  }
-  if (consoleEnabled) {
-    desk(app, {
+    async function message(session, raw) {
+      const { ref } = session
+      const item = get(ref)
+      const interrupt = stop.test(raw.toLowerCase())
+      if (busy.has(ref) && !interrupt)
+        throw Object.assign(Error(), { status: 409 })
+      if (!interrupt) busy.add(ref)
+      const current = () => get(ref)
+      const save = () => put(ref, item)
+      try {
+        const output = await handle({
+          item,
+          session,
+          raw,
+          now: now(),
+          ai,
+          save,
+          current,
+        })
+        if (!interrupt && current().state === 'stopped') return { messages: [] }
+        for (const m of output.messages) record(item, 'agent', m.text, now())
+        save()
+        return output
+      } finally {
+        if (!interrupt) busy.delete(ref)
+      }
+    }
+    return {
       store: { ...store, put },
       notices,
       open,
@@ -132,12 +133,26 @@ export function createApp({
       now,
       ai,
       db,
-      worker,
       secureCookies: Boolean(origin),
+    }
+  }
+  if (consoleEnabled) {
+    app.use('/api/check', rateLimit({ limit: 50, windowMs: 60000 }))
+    app.get('/api/desk/voice/status', rateLimit({ limit: 6, windowMs: 60000 }))
+    mountDemo(app, {
+      db,
+      store,
+      worker,
+      now,
+      secure: Boolean(origin),
+      mountDesk: (router, scoped, replay) =>
+        desk(router, { ...conversations(scoped), worker: replay }),
     })
+    desk(app, { ...conversations(store, ai), worker })
     if (!worker) app.use(express.static('dist', { dotfiles: 'deny' }))
   }
   if (enabled) {
+    const { open, message } = conversations(store, ai)
     const root = '/api/eval/conversations'
     const sessions = worker?.sessions ?? new Map()
     app.post(root, async (req, res) => {

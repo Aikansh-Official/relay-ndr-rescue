@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { rateLimit } from 'express-rate-limit'
 import { valid } from './intent.js'
 import { transaction } from './store.js'
 const order = z.strictObject({
@@ -75,7 +74,6 @@ export function dispatchChecks(app, root, { store, db, now }) {
     put('check-' + id, check)
     res.json(check)
   })
-  app.use('/api/check', rateLimit({ limit: 50, windowMs: 60000 }))
   app.all('/api/check/:id', (req, res) => {
     const id = 'check-' + z.uuid().parse(req.params.id)
     const check = get(id)
