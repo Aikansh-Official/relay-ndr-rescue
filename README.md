@@ -2,9 +2,9 @@
 
 Synthetic pilot for the AccioJob NDR challenge. The desk can intervene before loading an order and recover a shipment after a failed attempt. [Open the hosted pilot](https://relay-ndr-rescue.aikanshkatiyar.workers.dev) · [Hosting and trial calls](docs/hosting.md). No competition submission.
 
-[![Watch Relay in 23 seconds. A delivery truck leaves in ten minutes.](docs/media/relay.jpg)](https://raw.githubusercontent.com/Aikansh-Official/relay-ndr-rescue/main/docs/media/relay.mp4)
+https://github.com/user-attachments/assets/abbb68ff-6931-4f9c-b76d-641533d674e6
 
-[**▶ Watch the 23-second demo**](https://raw.githubusercontent.com/Aikansh-Official/relay-ndr-rescue/main/docs/media/relay.mp4) · [English captions](docs/media/relay.srt)
+[Download the demo (MP4, 23 seconds)](https://raw.githubusercontent.com/Aikansh-Official/relay-ndr-rescue/main/docs/media/relay.mp4) · [English captions](docs/media/relay.srt)
 
 Narration generated with [ElevenLabs](https://elevenlabs.io) using George. Music by [Sascha Ende](https://ende.app), *Happy Beats / Business Moves Vol. 1*, edited and mixed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
