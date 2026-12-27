@@ -1,0 +1,36 @@
+1
+00:00:00,180 --> 00:00:02,220
+The truck leaves in ten minutes.
+
+2
+00:00:02,350 --> 00:00:03,700
+Your customer's away.
+
+3
+00:00:03,800 --> 00:00:05,300
+Why send the parcel?
+
+4
+00:00:05,520 --> 00:00:07,300
+Relay checks availability,
+
+5
+00:00:07,320 --> 00:00:09,940
+address, and payment before dispatch.
+
+6
+00:00:10,140 --> 00:00:12,470
+Only confirmed orders make the list.
+
+7
+00:00:12,790 --> 00:00:14,240
+Already missed a delivery?
+
+8
+00:00:14,340 --> 00:00:16,480
+A quick chat finds a better time.
+
+9
+00:00:16,640 --> 00:00:19,850
+Relay checks the booking,
+so the team knows what's next.
