@@ -11,7 +11,11 @@ export function sandbox(key, awb) {
   clearExpiredBudgets()
   const hash = createHash('sha256').update(key).digest('hex')
   async function request(path, body, id) {
-    const headers = { Authorization: 'Bearer ' + key }
+    const headers = {
+      Authorization: 'Bearer ' + key,
+      Accept: 'application/json',
+      'User-Agent': 'RelayPilot/1.0',
+    }
     if (body)
       Object.assign(headers, {
         'Content-Type': 'application/json',
@@ -22,14 +26,14 @@ export function sandbox(key, awb) {
       const budget = budgets.get(hash) || { times: [], until: 0 }
       budget.times = budget.times.filter((t) => t > now - 60000)
       if (budget.times.length >= 30 || budget.until > now)
-        throw Error('Quota paused')
+        throw Object.assign(Error('Quota paused'), { upstream: 429 })
       budget.times.push(now)
       budgets.set(hash, budget)
       const r = await fetch(base + path, {
         method: body ? 'POST' : 'GET',
         headers,
         body: JSON.stringify(body),
-        redirect: 'error',
+        redirect: 'manual',
         signal: AbortSignal.timeout(7000),
       }).catch(() => null)
       if (r?.ok) return r.json()
@@ -41,8 +45,14 @@ export function sandbox(key, awb) {
         )
         budget.until = Date.now() + delay
         if (delay > 3000) throw Error('Quota paused')
-      } else if (r && r.status < 500) throw Error('Sandbox rejected request')
-      if (i === 2) throw Error('Sandbox unavailable')
+      } else if (r && r.status < 500)
+        throw Object.assign(Error('Sandbox rejected request'), {
+          upstream: r.status,
+        })
+      if (i === 2)
+        throw Object.assign(Error('Sandbox unavailable'), {
+          upstream: r?.status ?? 0,
+        })
       await wait(delay)
     }
   }
@@ -81,6 +91,19 @@ export function sandbox(key, awb) {
     async verified(plan, action = 'reattempt') {
       const s = await request(path)
       if (s.awb !== awb || !Array.isArray(s.timeline)) return false
+      if (action === 'reattempt' && s.timeline.some((e) => e.event)) {
+        const events = s.timeline.filter(
+          (e) => e.event === 'REATTEMPT_SCHEDULED',
+        )
+        return (
+          s.status === 'REATTEMPT_SCHEDULED' &&
+          s.next_attempt?.date === plan.date &&
+          s.next_attempt?.slot === plan.slot &&
+          events.length === 1 &&
+          events[0].detail?.startsWith(plan.date + ' ' + plan.slot + ':') ===
+            true
+        )
+      }
       const types = {
         reattempt: ['reattempt', 'reattempt_scheduled'],
         address: ['address', 'address_updated'],

@@ -13,7 +13,7 @@ test('adapter sends operation identity and requires exactly one matching event',
   const api = sandbox('test', 'A1')
   await api.book(plan, 'op1')
   assert.equal(calls[0].options.headers['Idempotency-Key'], 'op1')
-  assert.equal(calls[0].options.redirect, 'error')
+  assert.equal(calls[0].options.redirect, 'manual')
   assert.equal(await api.verified(plan), false)
   timeline.push({ type: 'reattempt', payload: plan })
   assert.equal(await api.verified(plan), true)
@@ -50,4 +50,25 @@ test('a dropped POST retries with the original identity', async (t) => {
     'stable-operation',
   )
   assert.deepEqual(ids, ['stable-operation', 'stable-operation'])
+})
+test('sandbox schedule requires the exact next attempt and a single matching timeline row', async (t) => {
+  const plan = { date: '2026-12-28', slot: 'morning' }
+  const data = {
+    awb: 'T1',
+    status: 'REATTEMPT_SCHEDULED',
+    next_attempt: plan,
+    timeline: [
+      { event: 'DELIVERY_FAILED' },
+      {
+        event: 'REATTEMPT_SCHEDULED',
+        detail: '2026-12-28 morning: Customer confirmed',
+      },
+    ],
+  }
+  t.mock.method(globalThis, 'fetch', async () => Response.json(data))
+  const api = sandbox('test-schedule', 'T1')
+  assert.equal(await api.verified(plan), true)
+  assert.equal(await api.verified({ ...plan, slot: 'evening' }), false)
+  data.timeline.push(data.timeline[1])
+  assert.equal(await api.verified(plan), false)
 })
