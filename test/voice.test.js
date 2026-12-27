@@ -52,6 +52,11 @@ test('trial guard refuses paid accounts and checks completion separately', async
       return Response.json({ sid, type, status: 'active' })
     if (opts.method === 'POST') {
       assert.equal(opts.body.get('To'), '+12025550101')
+      assert.equal(
+        opts.body.get('Url'),
+        'https://relay-ndr-rescue.aikanshkatiyar.workers.dev/voice.xml',
+      )
+      assert.deepEqual([...opts.body.keys()].sort(), ['From', 'To', 'Url'])
       return Response.json({ sid: 'CA' + '2'.repeat(32) })
     }
     return Response.json({ status: 'completed' })
@@ -69,4 +74,26 @@ test('trial guard refuses paid accounts and checks completion separately', async
   assert.equal(options.item.voice, 'accepted')
   await runVoice(options)
   assert.equal(options.item.voice, 'completed')
+})
+test('public voice script accepts provider POST and never echoes caller data', async (t) => {
+  const { createApp } = await import('../server/app.js')
+  const { DatabaseSync } = await import('node:sqlite')
+  const db = new DatabaseSync(':memory:')
+  const server = createApp({ db }).listen(0, '127.0.0.1')
+  await new Promise((r) => server.once('listening', r))
+  t.after(() => {
+    server.close()
+    db.close()
+  })
+  const url = 'http://127.0.0.1:' + server.address().port + '/voice.xml'
+  const res = await fetch(url, {
+    method: 'POST',
+    body: new URLSearchParams({ From: 'sensitive-test' }),
+  })
+  assert.equal(res.status, 200)
+  assert.match(res.headers.get('content-type'), /xml/)
+  const body = await res.text()
+  assert.match(body, /^<Response><Say>.*<\/Say><Hangup\/><\/Response>$/)
+  assert.doesNotMatch(body, /sensitive-test/)
+  assert.equal((await fetch(url, { method: 'PUT' })).status, 405)
 })

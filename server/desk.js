@@ -84,6 +84,11 @@ export function desk(
     for (const id of ids(prefix)) {
       if (voice) await runVoice({ voice, store, ref: id, busy, now })
       const item = get(id)
+      if (
+        ['accepted', 'ringing', 'in-progress', 'queued'].includes(item.voice) &&
+        get('voice-receipt')?.polls < 4
+      )
+        await worker?.wake?.(now() + 30000)
       if (item.voice === 'scheduled' && voice) continue
       if (!busy.has(id) && tick(item, now())) put(id, item)
     }
@@ -133,6 +138,19 @@ export function desk(
     }
     next()
   })
+  app.get(
+    root + '/voice/status',
+    rateLimit({ limit: 6, windowMs: 60000 }),
+    async (req, res) => {
+      if (!voice) return res.json({ available: false })
+      try {
+        const trial = await voice.allowed()
+        res.json({ available: trial, reserved: !!get('voice-receipt') })
+      } catch (error) {
+        res.json({ available: false, providerStatus: error.status || 0 })
+      }
+    },
+  )
   function allChecks() {
     return ids('check-')
       .map(get)
@@ -237,6 +255,7 @@ export function desk(
         arm(item, now())
       } else cancel(item, now())
       put(ref, item)
+      if (op === 'voice') await worker?.wake?.(item.due + 1000)
       return res.json(item)
     }
     if (

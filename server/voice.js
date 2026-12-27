@@ -1,5 +1,9 @@
 import { record } from './flow.js'
 
+// Twilio fetches the same public instructions for every synthetic call.
+export const reminderXml =
+  '<Response><Say>This is a Relay delivery test. We could not reach you about your delivery. Please open your delivery chat to choose another time or ask for help. Thank you.</Say><Hangup/></Response>'
+
 export function trialVoice(env) {
   const {
     TWILIO_ACCOUNT_SID: sid,
@@ -26,10 +30,13 @@ export function trialVoice(env) {
       method: body ? 'POST' : 'GET',
       headers,
       body,
-      redirect: 'error',
+      redirect: 'manual',
       signal: AbortSignal.timeout(8000),
     })
-    if (!r.ok) throw Error('Voice provider unavailable')
+    if (!r.ok)
+      throw Object.assign(Error('Voice provider unavailable'), {
+        status: r.status,
+      })
     return r.json()
   }
   return {
@@ -47,10 +54,7 @@ export function trialVoice(env) {
         new URLSearchParams({
           From: from,
           To: to,
-          Timeout: '18',
-          TimeLimit: '30',
-          Twiml:
-            '<Response><Say>This is a Relay delivery test. We could not reach you about your delivery. Please open your delivery chat to choose another time or ask for help. Thank you.</Say><Hangup/></Response>',
+          Url: 'https://relay-ndr-rescue.aikanshkatiyar.workers.dev/voice.xml',
         }),
       )
       if (!/^CA[a-f0-9]{32}$/i.test(result.sid))

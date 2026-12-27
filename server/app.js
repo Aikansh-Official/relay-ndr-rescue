@@ -1,3 +1,4 @@
+import { reminderXml } from './voice.js'
 import express from 'express'
 import helmet from 'helmet'
 import { rateLimit } from 'express-rate-limit'
@@ -59,7 +60,12 @@ export function createApp({
     res.set('Cache-Control', 'no-store')
     next()
   })
-  app.get('/health', (_, res) => res.json({ ok: true }))
+  app.all('/voice.xml', (req, res) => {
+    if (!['POST', 'GET', 'HEAD'].includes(req.method))
+      return res.sendStatus(405)
+    res.type('text/xml').send(reminderXml)
+  })
+  app.get('/health', (_, res) => res.json({ ok: true, revision: 'voice-2' }))
   app.use(
     '/api',
     rateLimit({ limit: 180, windowMs: 60000 }),
@@ -136,6 +142,7 @@ export function createApp({
     const sessions = worker?.sessions ?? new Map()
     app.post(root, async (req, res) => {
       const { awb, tms_api_key: key } = start.parse(req.body)
+      res.locals.stage = 'lookup'
       const api = connect(key, awb)
       const event = await api.open()
       if (!event || event.awb !== awb) return res.sendStatus(404)
@@ -143,8 +150,10 @@ export function createApp({
       const ref = createHash('sha256')
         .update(JSON.stringify([key, awb]))
         .digest('hex')
+      res.locals.stage = 'open case'
       const item = open(ref, event)
       const id = randomUUID()
+      res.locals.stage = 'session'
       sessions.set(id, { ref, awb, key, seen: item.proposal })
       if (!worker) setTimeout(() => sessions.delete(id), 1800000).unref()
       res.json({ conversation_id: id, ...reply(item) })
@@ -166,6 +175,18 @@ export function createApp({
           ? err.status
           : 502
     res.status(status).json({
+      ...(status === 502 && res.locals.stage
+        ? {
+            stage: res.locals.stage,
+            kind:
+              err instanceof SyntaxError
+                ? 'invalid response'
+                : err instanceof TypeError
+                  ? 'type'
+                  : 'unavailable',
+          }
+        : {}),
+      ...(Number.isInteger(err.upstream) ? { upstream: err.upstream } : {}),
       error:
         status === 400
           ? 'Invalid request'

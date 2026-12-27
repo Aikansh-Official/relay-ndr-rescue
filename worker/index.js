@@ -1,4 +1,4 @@
-import { trialVoice } from '../server/voice.js'
+import { trialVoice, reminderXml } from '../server/voice.js'
 import { DurableObject } from 'cloudflare:workers'
 import { handleAsNodeRequest } from 'cloudflare:node'
 import { createServer } from 'node:http'
@@ -14,6 +14,10 @@ export class Relay extends DurableObject {
     const secret = Buffer.from(env.STORAGE_KEY, 'hex')
     this.runtime = {
       ...pilot,
+      wake: async (at) => {
+        const alarm = await ctx.storage.getAlarm()
+        if (!alarm || at < alarm) await ctx.storage.setAlarm(at)
+      },
       voice: trialVoice(env),
       password: env.DESK_PASSWORD,
       tokens: sessionStore(db, secret, 'deskSession', 8 * 3600000),
@@ -40,6 +44,9 @@ export class Relay extends DurableObject {
     this.initialize(url.protocol === 'https:' ? url.origin : undefined)
     return handleAsNodeRequest(8080, request)
   }
+  async alarm() {
+    await this.scheduledTick()
+  }
   async scheduledTick() {
     if (!this.server) createApp(this.config)
     this.runtime.tokens.clean()
@@ -47,7 +54,7 @@ export class Relay extends DurableObject {
   }
 }
 function desk(env) {
-  return env.RELAY.getByName('pilot')
+  return env.RELAY.getByName('relay-trial')
 }
 export default {
   async fetch(request, env) {
@@ -58,6 +65,17 @@ export default {
       request.headers.get('origin') !== url.origin
     )
       return new Response('Forbidden', { status: 403 })
+    // Serve the public, fixed TwiML without waking the desk or loading customer data.
+    if (url.pathname === '/voice.xml') {
+      if (!['GET', 'HEAD', 'POST'].includes(request.method))
+        return new Response(null, { status: 405 })
+      return new Response(request.method === 'HEAD' ? null : reminderXml, {
+        headers: {
+          'Content-Type': 'text/xml; charset=utf-8',
+          'Cache-Control': 'no-store',
+        },
+      })
+    }
     const headers = new Headers(request.headers)
     headers.set(
       'x-forwarded-for',
