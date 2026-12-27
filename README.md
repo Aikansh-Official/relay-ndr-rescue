@@ -1,12 +1,48 @@
 # Relay · Dellivery operations
 
-Synthetic pilot for the AccioJob NDR challenge. The desk can intervene before loading an order and recover a shipment after a failed attempt. [Open the hosted pilot](https://relay-ndr-rescue.aikanshkatiyar.workers.dev) · [Hosting and trial calls](docs/hosting.md). No competition submission.
+Synthetic pilot for the AccioJob NDR challenge. The desk can intervene before loading an order and recover a shipment after a failed attempt. [Open the hosted pilot](https://relay-ndr-rescue.aikanshkatiyar.workers.dev) · [Hosting and trial calls](docs/hosting.md).
 
 https://github.com/user-attachments/assets/abbb68ff-6931-4f9c-b76d-641533d674e6
 
 [Download the demo (MP4, 23 seconds)](https://raw.githubusercontent.com/Aikansh-Official/relay-ndr-rescue/main/docs/media/relay.mp4) · [English captions](docs/media/relay.srt)
 
 Narration generated with [ElevenLabs](https://elevenlabs.io) using George. Music by [Sascha Ende](https://ende.app), *Happy Beats / Business Moves Vol. 1*, edited and mixed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+## What Relay does
+
+[Try the demo](#reviewer-walkthrough) · [Voice calls](#outbound-voice-calls-with-twilio) · [Test results](docs/test-results.md)
+
+### Before dispatch
+
+- **Customer readiness checks.** Enter an order, delivery date, time slot and payment type. Share a one-use link so the customer can confirm availability, address and cash readiness for cash-on-delivery orders.
+- **Hold and recheck.** A negative answer flags what needs attention. An operator can agree on a fix and issue a new link, which invalidates the old one.
+- **Ready-only dispatch CSV.** Export only orders with current, positive confirmations. Unanswered, expired, replaced and held orders stay off the list.
+
+### After a failed delivery
+
+| Feature | What happens |
+| --- | --- |
+| Priority queue | Review repeat attempts and failure reasons. Search by brand, city or shipment number suffix and filter by reason or case status. |
+| Multilingual chat | Handle English, Hindi, Hinglish and Tamil. Hindi and Tamil replies use native scripts. The customer simulator lets reviewers try both sides of a conversation. |
+| Rescheduling | Interpret requests such as “kal subah”, validate the date and slot, then ask the customer to confirm the proposed change. |
+| Address correction and PIN serviceability | Check the proposed PIN against the transport management system (TMS) in sandbox mode. The public replay uses PINs in the pilot data as a proxy for coverage. |
+| Payment changes and returns | Propose switching from cash on delivery to prepaid, or record a confirmed refusal for return to origin. Relay does not collect payment. |
+| No-reply follow-up | Record one chat reminder after 30 minutes of silence and flag the case for an operator after another hour without a reply. |
+| Human takeover and opt-out | Inspect shipment details and activity, take over a chat, reply manually and resume automation. A STOP request halts further automated replies. |
+| Operations analytics | Filter by brand and date, compare failure reasons, review suggested prevention steps and track positive actions and median resolution time. These measures do not establish final delivery. |
+
+### Outbound voice calls with Twilio
+
+An operator can schedule a **voice reminder for an unanswered chat** in place of the chat reminder. After one minute, Relay checks that the case is still eligible and the Twilio trial is active. A reply, STOP, operator takeover or cancellation before dialing suppresses the call. Relay records the provider status and reserves the attempt before dialing to prevent duplicate calls.
+
+The hosted trial rang one verified test phone and ended with `no-answer`. The single trial attempt is used. Audio playback was not verified. Calling is disabled in **Try Demo** and never uses phone numbers from the shipment feed. See [trial setup and safeguards](docs/hosting.md).
+
+### Integrations and safeguards
+
+- **Sandbox and examiner API.** The local operator desk can poll open failures. Examiners can start a conversation with their own sandbox key and shipment number, then send messages through the [two evaluator endpoints](ARCHITECTURE.md).
+- **Booking verification.** Relay rejects stale confirmations, reuses the same operation ID on retries and checks the shipment timeline before marking a change verified. Unclear results stay pending.
+- **Language processing.** A local classifier and rules handle the replay. An optional Gemini fallback can suggest intent within a daily request limit. Only the customer can confirm a proposed change.
+- **Private workspaces.** The responsive desk runs on Cloudflare Workers with encrypted SQLite records. Demo sessions have separate case histories, customer links and exports. Signing out clears the demo workspace.
 
 ## Reviewer walkthrough
 
