@@ -1,4 +1,12 @@
-# Local evidence
+# Release verification · 27 December 2026
+
+Build, 21 tests, local responsive Chrome checks and hosted Chrome checks passed. The hosted desk returned 2,000 rows after authentication and rejected unauthenticated access. A stale evaluator session returned 404. A fresh session produced a Hinglish scheduling proposal and an address proposal with a serviceable sandbox PIN.
+
+The tenant endpoint recovered. Local confirmation wrote one sandbox reattempt for the morning of 28 December. Independent shipment read-back showed one scheduled event and a matching next attempt. The initial parser missed the receipt. The updated parser passed independent read-back and a regression test. No second booking was made.
+
+Twilio accepted one hosted reminder, reported ringing and ended with no-answer. Audio playback remains unverified. Replay again matched 292/300. Earlier checkpoints below describe conditions at the time of each run.
+
+## Earlier local evidence
 
 Windows, Node 24.18. npm run build passed with Lucide module directive warnings. npm audit returned zero known findings. npm test passed 14 tests covering validation, stale proposals, transport retries, read-back, privacy filters, malformed model output, authorization, encrypted state, dispatch expiry and reissue.
 

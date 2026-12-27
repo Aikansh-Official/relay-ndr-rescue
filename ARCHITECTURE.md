@@ -1,12 +1,16 @@
 # Relay architecture
 
-A single Express process owns SQLite and serves the built React client on loopback. This keeps state transitions and locks in one process. Scaling out would require shared locks, persistent quotas and a worker queue.
+Cloudflare Workers serves the React build and forwards API requests to one SQLite Durable Object. The object runs Express and keeps per-case locks together. Local development runs the same handlers in Node with a SQLite file. Multiple independent instances would require shared locks and quotas.
 
 ```mermaid
 flowchart LR
- Desk[React desk] --> API[Express]
- Check[Customer link] --> API
- Examiner[Examiner] --> API
+ Desk[React desk] --> Edge[Cloudflare Worker]
+ Check[Customer link] --> Edge
+ Examiner[Examiner] --> Edge
+ Edge --> API[Express in Durable Object]
+ Alarm[Alarm and cron] --> API
+ API -->|Reserved trial reminder| Voice[Twilio]
+ Voice -->|Fetch fixed voice.xml| Edge
  API --> Rules[Conversation policy]
  Rules --> Local[Local intent classifier]
  Rules -->|Restricted vocabulary| Model[Optional Gemini]
@@ -28,5 +32,36 @@ flowchart LR
 - server/store.js encrypts each records(id,data) value with AES-256-GCM and authenticates its ID. Records include desk and evaluator snapshots, recent turns, pending proposals, action IDs, checks, reissue links and replay entries. Provider usage(day,n,tokens) stores aggregate counts. Examiner keys remain in memory for 30 minutes. Restart requires a fresh session.
 - test contains isolated API and policy cases. scripts/evaluate.js scores the pack after processing each conversation. scripts/browser.js drives Chrome against a temporary database.
 
+## Confirmation and lost responses
+
+The classifier suggests intent. Policy owns validation, PIN checks, consent and side effects. An ambiguous response cannot authorize a booking. A missing receipt keeps the operation pending.
+
+```mermaid
+sequenceDiagram
+    participant C as Customer
+    participant P as Policy
+    participant DB as SQLite
+    participant T as Sandbox
+    C->>P: Confirm current proposal
+    P->>DB: Save pending operation ID and plan
+    P->>T: Request action with stable ID
+    alt Transport response lost
+        P->>T: Bounded retry with same ID
+    else Response received
+        T-->>P: Receipt
+    end
+    P->>T: Read shipment and timeline
+    alt Matching action verified
+        P->>DB: Save verified outcome
+    else Missing or conflicting evidence
+        P->>DB: Keep pending for later reconciliation
+    end
+```
+
+The observed reattempt schema requires matching shipment status, next date and slot, and one matching timeline event. Multiple reattempt entries stay unverified. Provider deduplication after a lost response has only been tested with fixtures.
+
 ## Hosted runtime
+
+The active object name is `relay-trial`. Changing it selects separate storage, including a separate call reservation. Keep it stable. The Worker checks the request origin and serves a fixed voice script without reading shipment data. A scheduled alarm rechecks eligibility, reserves the one trial attempt before dialing and polls the provider for status. Ringing never marks a shipment resolved.
+
 See [Cloudflare deployment](docs/hosting.md) for SQLite Durable Object storage, timer scheduling, secret bindings and operator-authorized trial calls. The loopback and memory-only session details above describe local Node mode. Dispatch routes live in server/checks.js, phone integration in server/voice.js, shared React elements in ui/shared.jsx.

@@ -7,3 +7,5 @@ The app uses local character-trigram classification and rules, with optional str
 Independent Red review added opt-in HTTPS origin configuration and a focused regression test; the candidate must review and understand the patch. No new external deployment or submission was made.
 
 Codex adapted the pilot for Workers, separated dispatch checks, added trial voice integration and deployed the site with operator authorization. No competition submission. Voice provider tests used test doubles.
+
+Codex updated Worker transport handling, sandbox receipt checks, trial scheduling and release documentation. With operator approval, it tested one synthetic reattempt and one trial call. The call rang unanswered.
